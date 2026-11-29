@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Clip Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #1b1b1b;
+  --panel: #232323;
+  --panel-2: #2a2a2a;
+  --head: #2c2c2c;
+  --line: #121212;
+  --line-soft: #333;
+  --text: #d6d6d6;
+  --dim: #8d8d8d;
+  --faint: #5f5f5f;
+  --blue: #2d8ceb;
+  --blue-soft: #2d8ceb33;
+  --tc: #e1b23c;
+  --green: #3fbf6a;
+  --clip: #5b8fd6;
+  --red: #e05252;
+  --r: 4px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--line); color: var(--text);
+  font: 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; }
+button { font: inherit; color: inherit; }
+.app { display: grid; height: 100vh; gap: 3px; padding: 0 3px 3px;
+  grid-template-rows: 36px minmax(0, 1fr) 220px; grid-template-columns: 290px minmax(0, 1fr) 300px;
+  grid-template-areas: "top top top" "proj mon lum" "tl tl lum"; }
+
+/* top bar */
+.top { grid-area: top; display: flex; align-items: center; gap: 14px; padding: 0 10px; }
+.brand { font-weight: 600; letter-spacing: .02em; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 18px; height: 18px; border-radius: 4px; background: linear-gradient(135deg,#e8a33d,#c2553a 55%,#2b5c8a); display: inline-block; }
+.workspace { color: var(--dim); display: flex; gap: 16px; margin-left: 18px; }
+.workspace span.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--blue); padding-bottom: 6px; margin-bottom: -8px; }
+.top .spacer { flex: 1; }
+.jobs { display: flex; gap: 8px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.pill { background: var(--panel-2); border-radius: 10px; padding: 2px 9px; display: inline-flex; gap: 6px; align-items: center; }
+.pill b { font-weight: 500; color: var(--text); }
+
+/* panels */
+.panel { background: var(--panel); border-radius: var(--r); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.ph { height: 28px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 10px; border-bottom: 1px solid var(--line);
+  color: var(--dim); white-space: nowrap; }
+.ph .t { color: var(--text); box-shadow: inset 0 -2px 0 var(--blue); height: 100%; display: flex; align-items: center; }
+.ph .grow { flex: 1; }
+.ph .meta { overflow: hidden; text-overflow: ellipsis; }
+
+/* project */
+.proj { grid-area: proj; }
+.dirs { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
+.dir { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 11px; }
+.dir span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir button { background: none; border: 0; color: var(--faint); cursor: pointer; padding: 0 2px; }
+.dir button:hover { color: var(--text); }
+.adddir { display: flex; gap: 6px; }
+input[type=text] { flex: 1; min-width: 0; background: #1a1a1a; border: 1px solid #3a3a3a; border-radius: 3px; color: var(--text);
+  font: inherit; font-size: 11px; padding: 4px 6px; outline: none; }
+input[type=text]:focus { border-color: var(--blue); }
+.btn { background: #3a3a3a; border: 0; border-radius: 3px; padding: 4px 10px; cursor: pointer; }
+.btn:hover { background: #454545; }
+.btn.primary { background: var(--blue); color: #fff; }
+.btn.primary:hover { background: #3d98f0; }
+.btn:disabled { opacity: .45; cursor: default; }
+.bin { flex: 1; overflow: auto; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.item { cursor: pointer; border-radius: 3px; padding: 3px; }
+.item:hover { background: #2e2e2e; }
+.item.sel { background: var(--blue-soft); outline: 1px solid var(--blue); }
+.thumb { position: relative; aspect-ratio: 16/10; background: #111; border-radius: 2px; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .dur { position: absolute; right: 4px; bottom: 4px; background: #000a; padding: 0 4px; border-radius: 2px; font-size: 10px; font-variant-numeric: tabular-nums; }
+.thumb .tag { position: absolute; left: 4px; top: 4px; background: #000a; padding: 0 4px; border-radius: 2px; font-size: 9px; letter-spacing: .04em; color: #f0c26b; }
+.thumb .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--blue); }
+.item .nm { margin-top: 4px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .sub { font-size: 10px; color: var(--faint); }
+.empty { color: var(--faint); padding: 20px 10px; grid-column: 1/-1; text-align: center; line-height: 1.6; }
+
+/* monitor */
+.mon { grid-area: mon; }
+.stage { flex: 1; min-height: 0; position: relative; background: #000; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+  color: var(--dim); pointer-events: none; text-align: center; }
+.prog { width: 220px; height: 3px; background: #333; border-radius: 2px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--blue); width: 0; transition: width .3s; }
+.badge { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 6px;
+  background: #000c; border: 1px solid #333; border-radius: 6px; padding: 7px 12px; font-size: 11px; color: var(--text); white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+.badge.err { color: var(--red); }
+.badge .prog { width: 200px; }
+.split-tags { position: absolute; top: 10px; left: 0; right: 0; pointer-events: none; display: none; }
+.split-tags span { position: absolute; background: #000b; padding: 1px 7px; border-radius: 2px; font-size: 10px; letter-spacing: .06em; }
+.monbar { flex: none; height: 30px; display: flex; align-items: center; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.monbar .tc { color: var(--blue); font-size: 13px; width: 110px; }
+.monbar .td { color: var(--dim); margin-left: auto; width: 110px; text-align: right; }
+.mini { flex: none; height: 14px; margin: 0 10px; position: relative; cursor: pointer; }
+.mini .rail { position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: #3a3a3a; }
+.mini .io { position: absolute; top: 5px; height: 4px; background: #6b6b6b; }
+.mini .ph2 { position: absolute; top: 0; width: 2px; height: 14px; background: var(--blue); margin-left: -1px; }
+.transport { flex: none; height: 38px; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px; }
+.ic { width: 28px; height: 26px; border: 0; background: none; border-radius: 3px; cursor: pointer; display: grid; place-items: center; color: #bdbdbd; }
+.ic:hover { background: #333; color: #fff; }
+.ic.on { color: var(--blue); }
+.ic svg { width: 16px; height: 16px; fill: currentColor; }
+.sep { width: 1px; height: 16px; background: #3a3a3a; margin: 0 6px; }
+
+/* lumetri */
+.lum { grid-area: lum; }
+.lscroll { flex: 1; overflow: auto; }
+.sec { border-bottom: 1px solid var(--line); }
+.sech { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--panel-2); cursor: pointer; font-weight: 600; }
+.sech .chev { width: 10px; color: var(--dim); transition: transform .15s; }
+.sec.closed .chev { transform: rotate(-90deg); }
+.sec.closed .secb { display: none; }
+.sech label { margin-left: auto; font-weight: 400; color: var(--dim); display: flex; gap: 5px; align-items: center; cursor: pointer; }
+.secb { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.row { display: grid; grid-template-columns: 82px 1fr 46px; align-items: center; gap: 8px; }
+.row .lab { color: var(--dim); }
+.row .val { color: var(--blue); text-align: right; font-variant-numeric: tabular-nums; cursor: ew-resize; }
+.row .val:hover { text-decoration: underline; }
+select { background: #1a1a1a; border: 1px solid #3a3a3a; border-radius: 3px; color: var(--text); font: inherit; padding: 4px 6px; outline: none; width: 100%; }
+select:focus { border-color: var(--blue); }
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.look { cursor: pointer; border-radius: 3px; padding: 2px; }
+.look canvas { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; border-radius: 2px; background: #111; }
+.look div { font-size: 10px; color: var(--dim); margin-top: 3px; text-align: center; }
+.look.on { outline: 1px solid var(--blue); background: var(--blue-soft); }
+.look.on div { color: var(--text); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, #8a8a8a var(--f, 50%), #444 var(--f, 50%)); border-radius: 1px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; border-radius: 50%; background: #e6e6e6; margin-top: -4px; border: 0; }
+input[type=range].temp::-webkit-slider-runnable-track { background: linear-gradient(to right, #3c7bd6, #9a9a9a, #e4a63a); }
+input[type=range].tint::-webkit-slider-runnable-track { background: linear-gradient(to right, #3fb85a, #9a9a9a, #c54fc5); }
+input[type=range].sat::-webkit-slider-runnable-track { background: linear-gradient(to right, #777, #d35a5a 50%, #e8c14a 75%, #4fc0d0); }
+.seg { display: flex; background: #1a1a1a; border-radius: 3px; padding: 2px; }
+.seg button { flex: 1; background: none; border: 0; padding: 3px 0; border-radius: 2px; cursor: pointer; color: var(--dim); }
+.seg button.on { background: #3a3a3a; color: var(--text); }
+.hint { color: var(--faint); font-size: 11px; }
+.exportbox { display: flex; flex-direction: column; gap: 10px; }
+.jobline { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--dim); }
+.exports { display: flex; flex-direction: column; gap: 4px; }
+.ex { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 3px; background: #1e1e1e; font-size: 11px; }
+.ex span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex em { color: var(--faint); font-style: normal; }
+.ex button { background: none; border: 0; color: var(--blue); cursor: pointer; padding: 0 2px; }
+.ex button:hover { text-decoration: underline; }
+.err { color: var(--red); font-size: 11px; white-space: pre-wrap; }
+
+/* timeline */
+.tl { grid-area: tl; }
+.tlbody { flex: 1; display: grid; grid-template-columns: 110px 1fr; min-height: 0; }
+.heads { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.heads .tcbig { height: 34px; display: flex; align-items: center; padding: 0 10px; color: var(--blue); font-size: 15px; font-variant-numeric: tabular-nums; }
+.trackh { display: flex; align-items: center; gap: 8px; padding: 0 8px; border-top: 1px solid var(--line); color: var(--dim); }
+.trackh b { background: #3a3a3a; color: var(--text); padding: 1px 6px; border-radius: 2px; font-weight: 500; font-size: 11px; }
+.trackh.v { height: 70px; } .trackh.a { height: 50px; }
+.lanes { position: relative; overflow: hidden; cursor: text; }
+.ruler { height: 34px; position: relative; border-bottom: 1px solid var(--line); }
+.ruler .tick { position: absolute; bottom: 0; width: 1px; background: #555; }
+.ruler .lbl { position: absolute; top: 4px; font-size: 10px; color: var(--dim); transform: translateX(3px); font-variant-numeric: tabular-nums; }
+.ruler .iobar { position: absolute; top: 22px; height: 5px; background: #6b6b6b; border-radius: 1px; }
+.lane { position: relative; border-top: 1px solid var(--line); }
+.lane.v { height: 70px; } .lane.a { height: 50px; }
+.clipv, .clipa { position: absolute; top: 4px; bottom: 4px; left: 0; right: 0; border-radius: 3px; overflow: hidden; }
+.clipv { background: #4a6fa5 center/100% 100% no-repeat; box-shadow: inset 0 0 0 1px #7aa3e0; }
+.clipv .cn { position: absolute; left: 0; top: 0; padding: 1px 6px; background: #3d64a0; font-size: 10px; color: #fff; border-bottom-right-radius: 3px; }
+.clipa { background: #234d33 center/100% 100% no-repeat; box-shadow: inset 0 0 0 1px #3fbf6a88; }
+.shade { position: absolute; top: 34px; bottom: 0; background: #0008; pointer-events: none; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--blue); pointer-events: none; }
+.playhead::before { content: ""; position: absolute; top: 0; left: -6px; width: 13px; height: 14px; background: var(--blue);
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); }
+.kbd { color: var(--faint); font-size: 10.5px; padding: 0 10px; }
+kbd { background: #333; border-radius: 2px; padding: 0 4px; font: inherit; color: var(--dim); }
+dialog { background: var(--panel); color: var(--text); border: 1px solid #3a3a3a; border-radius: 6px; padding: 0; max-width: 80vw; }
+dialog::backdrop { background: #000c; }
+dialog video { display: block; max-width: 80vw; max-height: 75vh; }
+dialog .dh { display: flex; align-items: center; padding: 8px 10px; gap: 10px; }
+dialog .dh span { flex: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><i></i>Clip Lab</div>
+    <div class="workspace"><span class="on">Farbe</span></div>
+    <div class="spacer"></div>
+    <div class="jobs" id="jobs"></div>
+  </header>
+
+  <section class="panel proj">
+    <div class="ph"><span class="t">Projekt</span><span class="grow"></span><span id="clipcount"></span></div>
+    <div class="dirs">
+      <div id="dirlist"></div>
+      <div class="adddir"><input type="text" id="dirin" placeholder="Ordner hinzufügen, z.B. ~/Movies/Drehs" spellcheck="false"><button class="btn" id="diradd">+</button></div>
+      <div class="err" id="direrr"></div>
+      <input type="text" id="search" placeholder="Clips filtern, z.B. 3319" spellcheck="false">
+    </div>
+    <div class="bin" id="bin"></div>
+  </section>
+
+  <section class="panel mon">
+    <div class="ph"><span class="t">Programm</span><span class="meta" id="monname">Kein Clip</span><span class="grow"></span><span id="monmeta"></span></div>
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="split-tags" id="splittags"><span id="tagL">VORHER</span><span id="tagR">LOOK</span></div>
+      <div class="overlay" id="overlay"><div>Clip links auswählen</div></div>
+      <div class="badge" id="badge"><span id="badgeT"></span><div class="prog" id="badgeP"><i></i></div></div>
+    </div>
+    <div class="monbar"><span class="tc" id="tc">00:00:00:00</span><span class="hint" id="inout"></span><span class="td" id="td">00:00:00:00</span></div>
+    <div class="mini" id="mini"><div class="rail"></div><div class="io" id="minio"></div><div class="ph2" id="miniph"></div></div>
+    <div class="transport">
+      <button class="ic" id="bIn" title="In-Point setzen (I)"><svg viewBox="0 0 16 16"><path d="M5 2h2v12H5zM7 2h4v2H7zM7 12h4v2H7z"/></svg></button>
+      <button class="ic" id="bOut" title="Out-Point setzen (O)"><svg viewBox="0 0 16 16"><path d="M9 2h2v12H9zM5 2h4v2H5zM5 12h4v2H5z"/></svg></button>
+      <div class="sep"></div>
+      <button class="ic" id="bToIn" title="Zum In-Point (Shift+I)"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM13 2v12L6 8z"/></svg></button>
+      <button class="ic" id="bBack" title="1 Frame zurück (←)"><svg viewBox="0 0 16 16"><path d="M11 2v12L4 8z"/><path d="M12 2h2v12h-2z"/></svg></button>
+      <button class="ic" id="bPlay" title="Abspielen (Leertaste)"><svg viewBox="0 0 16 16" id="playico"><path d="M4 2v12l10-6z"/></svg></button>
+      <button class="ic" id="bFwd" title="1 Frame vor (→)"><svg viewBox="0 0 16 16"><path d="M5 2v12l7-6z"/><path d="M2 2h2v12H2z"/></svg></button>
+      <button class="ic" id="bToOut" title="Zum Out-Point (Shift+O)"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM3 2v12l7-6z"/></svg></button>
+      <div class="sep"></div>
+      <button class="ic" id="bLoop" title="Loop In→Out (L)"><svg viewBox="0 0 16 16"><path d="M4 5h7V3l3 3-3 3V7H4a1 1 0 0 0-1 1v1H1V8a3 3 0 0 1 3-3zm8 6H5v2l-3-3 3-3v2h7a1 1 0 0 0 1-1V8h2v1a3 3 0 0 1-3 3z"/></svg></button>
+      <button class="ic" id="bCmp" title="Vorher/Nachher (C)"><svg viewBox="0 0 16 16"><path d="M2 3h5v10H2zM9 3h5v10H9zM8 1h0v14" /><path d="M7.5 1h1v14h-1z"/></svg></button>
+      <button class="ic" id="bMute" title="Ton (M)"><svg viewBox="0 0 16 16" id="muteico"><path d="M2 6h3l4-3v10L5 10H2z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5" stroke="currentColor" fill="none" stroke-width="1.4"/></svg></button>
+    </div>
+  </section>
+
+  <aside class="panel lum">
+    <div class="ph"><span class="t">Lumetri-Farbe</span><span class="grow"></span><span id="lumclip"></span></div>
+    <div class="lscroll">
+      <div class="sec" id="secLook">
+        <div class="sech"><span class="chev">▾</span>Kreativ<label><input type="checkbox" id="lutOn" checked>fx</label></div>
+        <div class="secb">
+          <div class="looks" id="looks"></div>
+          <div class="row"><span class="lab">Intensität</span><input type="range" id="intensity" min="0" max="100" step="1"><span class="val" data-for="intensity"></span></div>
+        </div>
+      </div>
+      <div class="sec" id="secBasic">
+        <div class="sech"><span class="chev">▾</span>Basiskorrektur<label><button class="btn" id="reset" style="padding:1px 8px">Zurücksetzen</button></label></div>
+        <div class="secb">
+          <div class="row"><span class="lab">Belichtung</span><input type="range" id="exposure" min="-3" max="3" step="0.05"><span class="val" data-for="exposure"></span></div>
+          <div class="row"><span class="lab">Temperatur</span><input type="range" class="temp" id="temp" min="-1" max="1" step="0.01"><span class="val" data-for="temp"></span></div>
+          <div class="row"><span class="lab">Tönung</span><input type="range" class="tint" id="tint" min="-1" max="1" step="0.01"><span class="val" data-for="tint"></span></div>
+          <div class="row"><span class="lab">Sättigung</span><input type="range" class="sat" id="saturation" min="0" max="200" step="1"><span class="val" data-for="saturation"></span></div>
+          <div class="hint">Belichtung, Temperatur und Tönung wirken im Log-Signal vor der LUT, wie am Kamera-Regler. Sättigung wirkt nach der LUT. Doppelklick auf einen Regler setzt ihn zurück.</div>
+        </div>
+      </div>
+      <div class="sec" id="secCmp">
+        <div class="sech"><span class="chev">▾</span>Vergleich</div>
+        <div class="secb">
+          <div class="seg" id="cmpMode"><button data-v="off" class="on">Aus</button><button data-v="log">vs. Log</button><button data-v="neutral">vs. Neutral 709</button></div>
+          <div class="hint">Im Bild ziehen verschiebt die Trennlinie.</div>
+        </div>
+      </div>
+      <div class="sec" id="secExport">
+        <div class="sech"><span class="chev">▾</span>Export</div>
+        <div class="secb exportbox">
+          <div class="seg" id="range"><button data-v="io" class="on">In → Out</button><button data-v="all">Ganzer Clip</button></div>
+          <div class="seg" id="res"><button data-v="source" class="on">Quelle (4K, 10-bit)</button><button data-v="1080">1080p</button></div>
+          <button class="btn primary" id="exportBtn" disabled>Exportieren</button>
+          <div class="jobline" id="exjob"></div>
+          <div class="exports" id="exports"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="panel tl">
+    <div class="ph"><span class="t">Timeline</span><span class="meta" id="tlname"></span><span class="grow"></span>
+      <span class="kbd"><kbd>Leertaste</kbd> Play · <kbd>J K L</kbd> Shuttle · <kbd>I</kbd>/<kbd>O</kbd> In/Out · <kbd>← →</kbd> Frame · <kbd>C</kbd> Vergleich · <kbd>X</kbd> In/Out löschen</span></div>
+    <div class="tlbody">
+      <div class="heads">
+        <div class="tcbig" id="tc2">00:00:00:00</div>
+        <div class="trackh v"><b>V1</b>Video</div>
+        <div class="trackh a"><b>A1</b>Audio</div>
+      </div>
+      <div class="lanes" id="lanes">
+        <div class="ruler" id="ruler"></div>
+        <div class="lane v"><div class="clipv" id="clipv" hidden><span class="cn" id="clipvn"></span></div></div>
+        <div class="lane a"><div class="clipa" id="clipa" hidden></div></div>
+        <div class="shade" id="shadeL"></div><div class="shade" id="shadeR"></div>
+        <div class="playhead" id="playhead"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<dialog id="dlg"><div class="dh"><span id="dlgname"></span><button class="btn" id="dlgclose">Schliessen</button></div><video id="dlgvid" controls playsinline></video></dialog>
+<video id="vid" playsinline preload="auto" crossorigin="anonymous" style="display:none"></video>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const STOP = 261.5 * 0.30103 / 876;   // 1 stop in S-Log3, in video-range RGB units
+const WB = 0.03;
+const DEFAULTS = { lut: "FX30_SLog3_Alpenglow", intensity: 100, exposure: 0, temp: 0, tint: 0, saturation: 100, lutOn: true };
+const S = { clips: [], dirs: [], clip: null, p: { ...DEFAULTS }, in: null, out: null, cmp: "off", split: 0.5,
+  range: "io", res: "source", loop: false, luts: [], lutTex: {}, polling: new Set() };
+
+const vid = $("vid");
+const prettyLut = (n) => n.replace(/^FX30_SLog3_/, "").replace(/_/g, " ");
+const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : (b / 1e6).toFixed(0) + " MB";
+function tc(t, fps = 25) {
+  if (!isFinite(t)) t = 0;
+  const f = Math.round(t * fps), fr = f % Math.round(fps), s = Math.floor(f / Math.round(fps));
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(fr)}`;
+}
+const api = (u, body) => fetch(u, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+
+// ---------------- WebGL ----------------
+const cv = $("cv");
+const gl = cv.getContext("webgl2", { premultipliedAlpha: false, preserveDrawingBuffer: true });
+const VS = `#version 300 es
+in vec2 p; out vec2 uv; void main(){ uv = p*0.5+0.5; gl_Position = vec4(p,0.,1.); }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler3D;
+in vec2 uv; out vec4 o;
+uniform sampler2D uVid; uniform sampler3D uLut; uniform sampler3D uRef;
+uniform float uN, uNRef, uMix, uSat, uSplit, uLine; uniform vec3 uOff; uniform int uCmp; uniform int uOn;
+vec3 lut(sampler3D t, float n, vec3 v){ return texture(t, v*((n-1.)/n) + 0.5/n).rgb; }
+void main(){
+  vec3 src = texture(uVid, uv).rgb;
+  vec3 v = clamp(src + uOff, 0., 1.);
+  vec3 g = v;
+  if (uOn == 1) g = mix(v, lut(uLut, uN, v), uMix);
+  float y = dot(g, vec3(0.2126, 0.7152, 0.0722));
+  g = clamp(vec3(y) + (g - vec3(y)) * uSat, 0., 1.);
+  if (uCmp > 0 && uv.x < uSplit) g = (uCmp == 1) ? src : lut(uRef, uNRef, src);
+  if (uCmp > 0 && abs(uv.x - uSplit) < uLine) g = vec3(0.92);
+  o = vec4(g, 1.);
+}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+gl.useProgram(prog);
+const U = {}; ["uVid", "uLut", "uRef", "uN", "uNRef", "uMix", "uSat", "uSplit", "uLine", "uOff", "uCmp", "uOn"].forEach((n) => U[n] = gl.getUniformLocation(prog, n));
+const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const vtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vtex);
+[[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+gl.uniform1i(U.uVid, 0); gl.uniform1i(U.uLut, 1); gl.uniform1i(U.uRef, 2);
+
+function parseCube(text) {
+  let n = 0; const lines = text.split("\n"); let out = null, k = 0;
+  for (const line of lines) {
+    const c = line.charCodeAt(0);
+    if (c >= 48 && c <= 57 || c === 45 || c === 46) {
+      const a = line.trim().split(/\s+/);
+      out[k++] = +a[0]; out[k++] = +a[1]; out[k++] = +a[2];
+    } else if (line.startsWith("LUT_3D_SIZE")) { n = +line.split(/\s+/)[1]; out = new Float32Array(n * n * n * 3); }
+  }
+  return { n, data: out };
+}
+async function getLut(name) {
+  if (S.lutTex[name]) return S.lutTex[name];
+  const { n, data } = parseCube(await (await fetch(`/luts/${name}.cube`)).text());
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_3D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB16F, n, n, n, 0, gl.RGB, gl.FLOAT, data);
+  [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+   [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_3D, k, v));
+  S.lutTex[name] = { tex: t, n, data };
+  return S.lutTex[name];
+}
+function offsets() {
+  const p = S.p, e = p.exposure * STOP;
+  return [e + p.temp * WB, e - p.tint * WB, e - p.temp * WB];
+}
+let frameReady = false;
+const still = new Image();
+let srcEl = vid;                 // vid (proxy) or still (server frame)
+S.stillT = 0;
+const usingVideo = () => srcEl === vid;
+const curT = () => (usingVideo() ? vid.currentTime : S.stillT) || 0;
+function srcSize() { return usingVideo() ? [vid.videoWidth, vid.videoHeight] : [still.naturalWidth, still.naturalHeight]; }
+function draw() {
+  if (!frameReady) return;
+  const L = S.lutTex[S.p.lut], R = S.lutTex["FX30_SLog3_Neutral_709"];
+  if (!L || !R) return;
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vtex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcEl);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, L.tex);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, R.tex);
+  gl.uniform1f(U.uN, L.n); gl.uniform1f(U.uNRef, R.n);
+  gl.uniform1f(U.uMix, S.p.intensity / 100); gl.uniform1f(U.uSat, S.p.saturation / 100);
+  gl.uniform3fv(U.uOff, offsets());
+  gl.uniform1i(U.uCmp, { off: 0, log: 1, neutral: 2 }[S.cmp]); gl.uniform1f(U.uSplit, S.split);
+  gl.uniform1f(U.uLine, 1 / cv.width); gl.uniform1i(U.uOn, S.p.lutOn ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function loop() {
+  if (!vid.paused) { draw(); updateTime(); }
+  if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(loop); else requestAnimationFrame(loop);
+}
+
+// ---------- look thumbnails (rendered with the same shader math on CPU) ----------
+let lookSrc = null; // ImageData of current frame (small)
+function grabLookSource() {
+  const [sw, shh] = srcSize(); if (!sw) return;
+  const w = 160, h = Math.round(160 * shh / sw);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d"); x.drawImage(srcEl, 0, 0, w, h);
+  lookSrc = x.getImageData(0, 0, w, h);
+}
+function sampleLut(L, r, g, b) { // trilinear
+  const n = L.n, d = L.data, m = n - 1;
+  const fr = r * m, fg = g * m, fb = b * m;
+  const r0 = Math.min(m - 1, fr | 0), g0 = Math.min(m - 1, fg | 0), b0 = Math.min(m - 1, fb | 0);
+  const tr = fr - r0, tg = fg - g0, tb = fb - b0; const out = [0, 0, 0];
+  for (let i = 0; i < 8; i++) {
+    const dr = i & 1, dg = (i >> 1) & 1, db = (i >> 2) & 1;
+    const w = (dr ? tr : 1 - tr) * (dg ? tg : 1 - tg) * (db ? tb : 1 - tb);
+    const idx = 3 * ((r0 + dr) + n * ((g0 + dg) + n * (b0 + db)));
+    out[0] += w * d[idx]; out[1] += w * d[idx + 1]; out[2] += w * d[idx + 2];
+  }
+  return out;
+}
+function renderLookThumbs() {
+  if (!lookSrc) return;
+  const off = offsets();
+  document.querySelectorAll(".look canvas").forEach((c) => {
+    const L = S.lutTex[c.dataset.lut]; if (!L) return;
+    c.width = lookSrc.width; c.height = lookSrc.height;
+    const x = c.getContext("2d"), img = x.createImageData(c.width, c.height), s = lookSrc.data, o = img.data;
+    for (let i = 0; i < s.length; i += 4) {
+      const r = Math.min(1, Math.max(0, s[i] / 255 + off[0])), g = Math.min(1, Math.max(0, s[i + 1] / 255 + off[1])), b = Math.min(1, Math.max(0, s[i + 2] / 255 + off[2]));
+      const v = sampleLut(L, r, g, b);
+      o[i] = v[0] * 255; o[i + 1] = v[1] * 255; o[i + 2] = v[2] * 255; o[i + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+  });
+}
+
+// ---------------- UI: project ----------------
+async function loadClips() {
+  if (!S.clips.length) $("bin").innerHTML = `<div class="empty">Clips werden gelesen…<br><span class="hint">beim ersten Mal dauert es einen Moment</span></div>`;
+  const r = await api("/api/clips");
+  S.clips = r.clips; S.dirs = r.dirs;
+  $("dirlist").innerHTML = S.dirs.map((d) => `<div class="dir"><span title="${d}">${d}</span><button data-d="${d}" title="Ordner entfernen">✕</button></div>`).join("");
+  $("clipcount").textContent = `${S.clips.length} Clips`;
+  renderBin();
+}
+function renderBin() {
+  const bin = $("bin"), q = $("search").value.trim().toLowerCase();
+  const list = S.clips.filter((c) => !q || c.name.toLowerCase().includes(q));
+  $("clipcount").textContent = q ? `${list.length} / ${S.clips.length} Clips` : `${S.clips.length} Clips`;
+  if (!S.clips.length) {
+    bin.innerHTML = `<div class="empty">Keine Clips gefunden.<br>SD-Karte einstecken oder oben einen Ordner hinzufügen.</div>`;
+    return;
+  }
+  const day = (c) => new Date(c.mtime * 1000).toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit", year: "numeric" });
+  bin.innerHTML = list.map((c) => `
+    <div class="item ${S.clip && S.clip.id === c.id ? "sel" : ""}" data-id="${c.id}">
+      <div class="thumb"><img loading="lazy" src="/api/thumb/${c.id}" alt="">
+        ${c.gamma ? `<span class="tag">${c.gamma.replace("-cine", "").toUpperCase()}</span>` : ""}
+        <span class="dur">${tc(c.duration, c.fps)}</span><span class="bar" id="bar-${c.id}" style="width:${c.proxy ? 0 : 0}%"></span></div>
+      <div class="nm">${c.name}</div>
+      <div class="sub">${day(c)} · ${Math.round(c.fps)}p · ${c.width < c.height ? "hoch · " : ""}${fmtSize(c.size)}</div>
+    </div>`).join("");
+}
+$("search").addEventListener("input", renderBin);
+$("search").addEventListener("keydown", (e) => e.stopPropagation());
+$("bin").addEventListener("click", (e) => { const it = e.target.closest(".item"); if (it) selectClip(it.dataset.id); });
+$("dirlist").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  await api("/api/dirs", { path: b.dataset.d, remove: true }); loadClips();
+});
+async function addDir() {
+  const v = $("dirin").value.trim(); if (!v) return;
+  const r = await api("/api/dirs", { path: v });
+  $("direrr").textContent = r.error || ""; if (!r.error) { $("dirin").value = ""; loadClips(); }
+}
+$("diradd").onclick = addDir;
+$("dirin").addEventListener("keydown", (e) => { if (e.key === "Enter") addDir(); e.stopPropagation(); });
+
+function saveClipParams() {
+  if (!S.clip) return;
+  localStorage.setItem("cliplab:" + S.clip.id, JSON.stringify({ p: S.p, in: S.in, out: S.out }));
+  localStorage.setItem("cliplab:lastlut", S.p.lut);
+}
+async function selectClip(id) {
+  saveClipParams();
+  const c = S.clips.find((x) => x.id === id); if (!c) return;
+  S.clip = c;
+  const saved = JSON.parse(localStorage.getItem("cliplab:" + id) || "null");
+  S.p = { ...DEFAULTS, lut: localStorage.getItem("cliplab:lastlut") || DEFAULTS.lut, ...(saved ? saved.p : {}) };
+  S.in = saved ? saved.in : null; S.out = saved ? saved.out : null;
+  if (!S.luts.includes(S.p.lut)) S.p.lut = DEFAULTS.lut;
+  document.querySelectorAll(".item").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
+  $("monname").textContent = c.name; $("lumclip").textContent = c.name; $("tlname").textContent = c.name;
+  $("monmeta").textContent = `${c.width}×${c.height} · ${c.gamma || "unbekanntes Profil"}`;
+  $("td").textContent = tc(c.duration, c.fps);
+  $("clipv").hidden = false; $("clipvn").textContent = c.name;
+  $("clipv").style.backgroundImage = "none";
+  $("clipa").hidden = !c.has_audio; $("clipa").style.backgroundImage = "none";
+  $("exportBtn").disabled = false;
+  syncControls(); buildRuler(); renderTimeline();
+  frameReady = false; vid.pause(); vid.removeAttribute("src"); vid.load(); srcEl = still;
+  S.stillT = S.in ?? Math.min(c.duration * 0.4, Math.max(0, c.duration - 0.1));
+  if (c.proxy) { setBadge(""); showOverlay("<div>Lade…</div>"); }
+  else { showOverlay("<div>Lade Standbild…</div>"); loadStill(S.stillT); }
+  requestProxy(c);
+}
+async function requestProxy(c) {
+  const id = c.id;
+  const job = await api(`/api/proxy/${id}`, {});
+  if (S.clip.id !== id) return;
+  if (job.status === "done") { setBadge(""); return loadProxy(job.url); }
+  pollJob(job.id, (j) => {
+    if (S.clip.id !== id) return;
+    const pct = (j.progress * 100).toFixed(0);
+    const bar = $("bar-" + id); if (bar) bar.style.width = pct + "%";
+    if (j.status === "queued") setBadge("Standbild · Proxy wartet in der Warteschlange");
+    if (j.status === "running") setBadge(`Standbild · Proxy ${pct}% · Abspielen ab 100%`, j.progress);
+    if (j.status === "done") { c.proxy = true; setBadge(""); loadProxy(j.url); }
+    if (j.status === "error") setBadge("Proxy fehlgeschlagen: " + (j.error || ""), null, true);
+    if (j.status === "gone") requestProxy(c);   // server restarted: ask again
+  });
+}
+let stillReq = 0, stillBusy = false, stillNext = null;
+function loadStill(t) {
+  if (!S.clip) return;
+  S.stillT = Math.min(dur() - 0.04, Math.max(0, t)); updateTime();
+  if (stillBusy) { stillNext = S.stillT; return; }
+  stillBusy = true; const id = S.clip.id, my = ++stillReq;
+  still.onload = () => {
+    stillBusy = false;
+    if (S.clip.id !== id || usingVideo()) return;
+    cv.width = still.naturalWidth; cv.height = still.naturalHeight;
+    frameReady = true; showOverlay(""); draw(); grabLookSource(); renderLookThumbs();
+    if (stillNext != null) { const n = stillNext; stillNext = null; loadStill(n); }
+  };
+  still.onerror = () => { stillBusy = false; };
+  still.src = `/api/frame/${id}?t=${S.stillT.toFixed(3)}`;
+}
+function setBadge(text, progress = null, err = false) {
+  const b = $("badge");
+  b.style.display = text ? "flex" : "none";
+  b.classList.toggle("err", err);
+  $("badgeT").textContent = text;
+  $("badgeP").style.display = progress == null ? "none" : "block";
+  if (progress != null) $("badgeP").firstElementChild.style.width = (progress * 100).toFixed(0) + "%";
+}
+function showOverlay(html) { const o = $("overlay"); o.innerHTML = html; o.style.display = html ? "flex" : "none"; }
+function loadProxy(url) {
+  const c = S.clip;
+  $("clipv").style.backgroundImage = `url(/api/strip/${c.id})`;
+  if (c.has_audio) $("clipa").style.backgroundImage = `url(/api/wave/${c.id})`;
+  vid.src = url + "?t=" + Date.now();
+  vid.muted = S.muted ?? false;
+  vid.addEventListener("loadeddata", () => {
+    cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+    vid.currentTime = S.stillT ?? S.in ?? 0;
+  }, { once: true });
+  vid.addEventListener("seeked", function first() {
+    srcEl = vid; frameReady = true; showOverlay(""); draw(); updateTime(); grabLookSource(); renderLookThumbs();
+    vid.removeEventListener("seeked", first);
+  });
+}
+function pollJob(jid, cb) {
+  const tick = async () => {
+    let j = await api(`/api/job/${jid}`).catch(() => ({ status: "running", progress: 0 }));
+    if (j.error === "unknown job") j = { status: "gone", progress: 0 };
+    cb(j); renderJobs();
+    if (j.status === "queued" || j.status === "running") setTimeout(tick, 600);
+  };
+  tick();
+}
+async function renderJobs() {
+  const { jobs } = await api("/api/jobs");
+  const act = jobs.filter((j) => j.status === "running" || j.status === "queued");
+  $("jobs").innerHTML = act.map((j) => `<span class="pill">${j.kind === "proxy" ? "Proxy" : "Export"} <b>${j.name}</b> ${(j.progress * 100).toFixed(0)}%</span>`).join("");
+}
+
+// ---------------- UI: Lumetri ----------------
+async function buildLooks() {
+  const { luts } = await api("/api/luts");
+  S.luts = luts;
+  await Promise.all(luts.map(getLut));
+  const order = luts.filter((l) => !l.includes("Neutral")).concat(luts.filter((l) => l.includes("Neutral")));
+  $("looks").innerHTML = order.map((l) => `<div class="look" data-lut="${l}"><canvas data-lut="${l}"></canvas><div>${prettyLut(l)}</div></div>`).join("");
+  $("looks").addEventListener("click", (e) => { const el = e.target.closest(".look"); if (!el) return; S.p.lut = el.dataset.lut; changed(); });
+}
+const SL = {
+  intensity: { fmt: (v) => v.toFixed(0) + "%" }, exposure: { fmt: (v) => (v > 0 ? "+" : "") + v.toFixed(2) },
+  temp: { fmt: (v) => (v * 100).toFixed(0) }, tint: { fmt: (v) => (v * 100).toFixed(0) }, saturation: { fmt: (v) => v.toFixed(0) },
+};
+function syncControls() {
+  for (const k of Object.keys(SL)) {
+    const el = $(k); el.value = S.p[k];
+    el.style.setProperty("--f", ((S.p[k] - el.min) / (el.max - el.min) * 100) + "%");
+    document.querySelector(`.val[data-for=${k}]`).textContent = SL[k].fmt(+S.p[k]);
+  }
+  $("lutOn").checked = S.p.lutOn;
+  document.querySelectorAll(".look").forEach((el) => el.classList.toggle("on", el.dataset.lut === S.p.lut));
+  $("tagR").textContent = prettyLut(S.p.lut).toUpperCase();
+}
+let thumbTimer;
+function changed() {
+  syncControls(); draw(); saveClipParams();
+  clearTimeout(thumbTimer); thumbTimer = setTimeout(renderLookThumbs, 120);
+}
+for (const k of Object.keys(SL)) {
+  const el = $(k);
+  el.addEventListener("input", () => { S.p[k] = +el.value; changed(); });
+  el.addEventListener("dblclick", () => { S.p[k] = DEFAULTS[k]; changed(); });
+  // scrubby number like Premiere
+  const val = document.querySelector(`.val[data-for=${k}]`);
+  val.addEventListener("pointerdown", (e) => {
+    const x0 = e.clientX, v0 = S.p[k], range = el.max - el.min; val.setPointerCapture(e.pointerId);
+    const mv = (ev) => { S.p[k] = Math.min(+el.max, Math.max(+el.min, v0 + (ev.clientX - x0) / 300 * range)); S.p[k] = Math.round(S.p[k] / el.step) * el.step; changed(); };
+    const up = () => { val.removeEventListener("pointermove", mv); val.removeEventListener("pointerup", up); };
+    val.addEventListener("pointermove", mv); val.addEventListener("pointerup", up);
+  });
+  val.addEventListener("dblclick", () => { S.p[k] = DEFAULTS[k]; changed(); });
+}
+$("lutOn").addEventListener("change", (e) => { S.p.lutOn = e.target.checked; changed(); });
+$("lutOn").addEventListener("click", (e) => e.stopPropagation());
+$("reset").addEventListener("click", (e) => { e.stopPropagation(); Object.assign(S.p, { exposure: 0, temp: 0, tint: 0, saturation: 100 }); changed(); });
+document.querySelectorAll(".sech").forEach((h) => h.addEventListener("click", () => h.parentElement.classList.toggle("closed")));
+function seg(id, key, cb) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    S[key] = b.dataset.v; $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); cb && cb();
+  });
+}
+function setCmp(v) {
+  S.cmp = v; $("cmpMode").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.v === v));
+  $("bCmp").classList.toggle("on", v !== "off"); $("splittags").style.display = v === "off" ? "none" : "block";
+  $("tagL").textContent = v === "log" ? "S-LOG3" : "NEUTRAL 709"; placeSplitTags(); draw();
+}
+seg("cmpMode", "cmp", () => setCmp(S.cmp));
+seg("range", "range"); seg("res", "res");
+
+// split drag
+function videoRect() {
+  const r = cv.getBoundingClientRect(), ar = cv.width / cv.height, rr = r.width / r.height;
+  if (rr > ar) { const w = r.height * ar; return { x: r.left + (r.width - w) / 2, y: r.top, w, h: r.height }; }
+  const h = r.width / ar; return { x: r.left, y: r.top + (r.height - h) / 2, w: r.width, h };
+}
+function placeSplitTags() {
+  if (!cv.width) return;
+  const vr = videoRect(), sr = $("stage").getBoundingClientRect(), x = vr.x - sr.left + vr.w * S.split;
+  $("tagL").style.right = (sr.width - x + 8) + "px"; $("tagL").style.left = "auto";
+  $("tagR").style.left = (x + 8) + "px";
+}
+cv.addEventListener("pointerdown", (e) => {
+  if (S.cmp === "off") { togglePlay(); return; }
+  cv.setPointerCapture(e.pointerId);
+  const mv = (ev) => { const vr = videoRect(); S.split = Math.min(1, Math.max(0, (ev.clientX - vr.x) / vr.w)); placeSplitTags(); draw(); };
+  mv(e); cv.onpointermove = mv; cv.onpointerup = () => { cv.onpointermove = null; };
+});
+window.addEventListener("resize", () => { placeSplitTags(); buildRuler(); renderTimeline(); });
+
+// ---------------- transport + timeline ----------------
+const fps = () => (S.clip ? S.clip.fps : 25);
+const dur = () => (S.clip ? ((usingVideo() && vid.duration) || S.clip.duration) : 0);
+function seek(t) { if (!S.clip) return; if (!usingVideo()) return loadStill(t); vid.currentTime = Math.min(dur() - 0.001, Math.max(0, t)); updateTime(); }
+vid.addEventListener("seeked", () => { draw(); updateTime(); });
+function flashBadge() {
+  const b = $("badge"); if (b.style.display === "none") return;
+  b.animate([{ transform: "translateX(-50%) scale(1)" }, { transform: "translateX(-50%) scale(1.08)" }, { transform: "translateX(-50%) scale(1)" }], { duration: 300 });
+}
+function togglePlay() {
+  if (!frameReady) return;
+  if (!usingVideo()) { flashBadge(); return; }
+  if (vid.paused) { if (S.loop && S.out != null && vid.currentTime >= S.out - 0.05) vid.currentTime = S.in ?? 0; vid.playbackRate = 1; vid.play(); } else vid.pause();
+}
+vid.addEventListener("play", () => $("playico").innerHTML = '<path d="M4 2h3v12H4zM9 2h3v12H9z"/>');
+vid.addEventListener("pause", () => { $("playico").innerHTML = '<path d="M4 2v12l10-6z"/>'; grabLookSource(); renderLookThumbs(); });
+function updateTime() {
+  const t = curT();
+  if (S.loop && !vid.paused && S.out != null && t >= S.out) vid.currentTime = S.in ?? 0;
+  $("tc").textContent = tc(t, fps()); $("tc2").textContent = tc(t, fps());
+  const d = dur() || 1, w = $("lanes").clientWidth;
+  $("playhead").style.left = (t / d * w) + "px";
+  $("miniph").style.left = (t / d * 100) + "%";
+}
+function renderTimeline() {
+  const d = dur() || 1, w = $("lanes").clientWidth;
+  const a = S.in ?? 0, b = S.out ?? d, hasIO = S.in != null || S.out != null;
+  $("shadeL").style.left = "0px"; $("shadeL").style.width = (hasIO ? a / d * w : 0) + "px";
+  $("shadeR").style.left = (b / d * w) + "px"; $("shadeR").style.width = (hasIO ? (d - b) / d * w : 0) + "px";
+  const io = $("ruler").querySelector(".iobar");
+  if (io) { io.style.display = hasIO ? "block" : "none"; io.style.left = (a / d * w) + "px"; io.style.width = ((b - a) / d * w) + "px"; }
+  $("minio").style.display = hasIO ? "block" : "none"; $("minio").style.left = (a / d * 100) + "%"; $("minio").style.width = ((b - a) / d * 100) + "%";
+  $("inout").textContent = hasIO ? `In ${tc(a, fps())} · Out ${tc(b, fps())} · Dauer ${tc(b - a, fps())}` : "";
+  updateTime();
+}
+function buildRuler() {
+  const r = $("ruler"), d = S.clip ? S.clip.duration : 0, w = $("lanes").clientWidth;
+  if (!d) { r.innerHTML = ""; return; }
+  const steps = [0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120];
+  const step = steps.find((s) => w / (d / s) >= 70) || 300;
+  let h = "";
+  for (let t = 0; t <= d + 1e-6; t += step / 5) {
+    const major = Math.abs(t / step - Math.round(t / step)) < 1e-6, x = t / d * w;
+    h += `<div class="tick" style="left:${x}px;height:${major ? 12 : 5}px"></div>`;
+    if (major) h += `<div class="lbl" style="left:${x}px">${tc(t, fps()).slice(3)}</div>`;
+  }
+  r.innerHTML = h + '<div class="iobar"></div>';
+}
+function scrubber(el, toTime) {
+  el.addEventListener("pointerdown", (e) => {
+    if (!S.clip) return; el.setPointerCapture(e.pointerId); vid.pause();
+    const mv = (ev) => seek(toTime(ev)); mv(e);
+    el.onpointermove = mv; el.onpointerup = () => { el.onpointermove = null; };
+  });
+}
+scrubber($("lanes"), (e) => { const r = $("lanes").getBoundingClientRect(); return (e.clientX - r.left) / r.width * dur(); });
+scrubber($("mini"), (e) => { const r = $("mini").getBoundingClientRect(); return (e.clientX - r.left) / r.width * dur(); });
+function setIn() { if (!S.clip) return; S.in = curT(); if (S.out != null && S.out <= S.in) S.out = null; renderTimeline(); saveClipParams(); }
+function setOut() { if (!S.clip) return; S.out = curT(); if (S.in != null && S.in >= S.out) S.in = null; renderTimeline(); saveClipParams(); }
+function clearIO() { S.in = S.out = null; renderTimeline(); saveClipParams(); }
+const step = (n) => { vid.pause(); seek(curT() + n / fps()); };
+$("bIn").onclick = setIn; $("bOut").onclick = setOut; $("bPlay").onclick = togglePlay;
+$("bBack").onclick = () => step(-1); $("bFwd").onclick = () => step(1);
+$("bToIn").onclick = () => seek(S.in ?? 0); $("bToOut").onclick = () => seek(S.out ?? dur());
+$("bLoop").onclick = () => { S.loop = !S.loop; $("bLoop").classList.toggle("on", S.loop); };
+$("bCmp").onclick = () => setCmp(S.cmp === "off" ? "neutral" : "off");
+$("bMute").onclick = () => { S.muted = vid.muted = !vid.muted; $("bMute").classList.toggle("on", vid.muted); $("bMute").style.opacity = vid.muted ? .45 : 1; };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type === "text") return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); togglePlay(); }
+  else if (k === "i") e.shiftKey ? seek(S.in ?? 0) : setIn();
+  else if (k === "o") e.shiftKey ? seek(S.out ?? dur()) : setOut();
+  else if (k === "x") clearIO();
+  else if (k === "arrowleft") { e.preventDefault(); step(e.shiftKey ? -5 : -1); }
+  else if (k === "arrowright") { e.preventDefault(); step(e.shiftKey ? 5 : 1); }
+  else if (k === "c") setCmp(S.cmp === "off" ? "neutral" : "off");
+  else if (k === "k") vid.pause();
+  else if (k === "l") { if (!frameReady || !usingVideo()) return flashBadge(); vid.playbackRate = vid.paused ? 1 : Math.min(4, vid.playbackRate * 2); vid.play(); }
+  else if (k === "j") { vid.pause(); seek(curT() - 1); }
+  else if (k === "m") $("bMute").click();
+  else if (k === "home") seek(0);
+  else if (k === "end") seek(dur());
+});
+
+// ---------------- export ----------------
+async function loadExports() {
+  const { exports } = await api("/api/exports");
+  $("exports").innerHTML = exports.length ? exports.map((x) => `
+    <div class="ex"><span title="${x.name}">${x.name}</span><em>${fmtSize(x.size)}</em>
+    <button data-play="${x.url}" data-name="${x.name}">Ansehen</button><button data-reveal="${x.path}">Finder</button></div>`).join("")
+    : `<div class="hint">Noch keine Exporte.</div>`;
+}
+$("exports").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.reveal) api("/api/reveal", { path: b.dataset.reveal });
+  if (b.dataset.play) { $("dlgname").textContent = b.dataset.name; $("dlgvid").src = b.dataset.play; $("dlg").showModal(); $("dlgvid").play(); }
+});
+$("dlgclose").onclick = () => { $("dlgvid").pause(); $("dlg").close(); };
+$("dlg").addEventListener("close", () => $("dlgvid").pause());
+$("exportBtn").onclick = async () => {
+  if (!S.clip) return;
+  const useIO = S.range === "io" && (S.in != null || S.out != null);
+  const body = { clip: S.clip.id, lut: S.p.lutOn ? S.p.lut : "FX30_SLog3_Neutral_709", intensity: S.p.lutOn ? S.p.intensity / 100 : 1,
+    exposure: S.p.exposure, temp: S.p.temp, tint: S.p.tint, saturation: S.p.saturation / 100,
+    in: useIO ? (S.in ?? 0) : 0, out: useIO ? (S.out ?? dur()) : null, resolution: S.res };
+  const job = await api("/api/export", body);
+  if (job.error) { $("exjob").innerHTML = `<span class="err">${job.error}</span>`; return; }
+  pollJob(job.id, (j) => {
+    const pct = (j.progress * 100).toFixed(0);
+    $("exjob").innerHTML = j.status === "error" ? `<span class="err">Export fehlgeschlagen: ${j.error || ""}</span>`
+      : j.status === "done" ? `<span>Fertig: ${j.file}</span>`
+      : `<span>Exportiere ${j.name} · ${prettyLut(j.lut)} · ${pct}%</span><div class="prog" style="width:100%"><i style="width:${pct}%"></i></div>`;
+    if (j.status === "done") loadExports();
+  });
+};
+
+// ---------------- boot ----------------
+(async function boot() {
+  if (!gl) { showOverlay('<div class="err">WebGL2 nicht verfügbar</div>'); return; }
+  showOverlay("<div>Lade LUTs…</div>");
+  await buildLooks();
+  syncControls();
+  showOverlay("<div>Clip links auswählen</div>");
+  await loadClips(); loadExports(); renderJobs();
+  loop();
+})();
+</script>
+</body>
+</html>

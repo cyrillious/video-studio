@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "clip-lab", "runtimeExecutable": "python3", "runtimeArgs": ["clip-lab/server.py"], "port": 5177 }
+  ]
+}

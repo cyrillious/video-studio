@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+# build output
+ClipLabMac/.build/
+ClipLabMac/build/
+# media (too large for git)
+renders/
+clip-lab/cache/
+clip-lab/exports/
+*.mp4
+*.MP4
+*.mov
+*.MOV
+# private reference stills
+refs/
